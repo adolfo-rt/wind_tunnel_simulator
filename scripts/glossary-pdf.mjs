@@ -25,12 +25,20 @@ const body = execFileSync('pandoc', [SOURCE, '-f', 'gfm', '-t', 'html5'], {
 });
 
 /*
+ * The running footer names the document, taken from its own first heading rather than
+ * hard-coded - this script renders whatever Markdown it is pointed at, and a footer
+ * reading "Glossary" on the action plan is the kind of small wrongness nobody fixes.
+ */
+const heading = readFileSync(SOURCE, 'utf8').match(/^#\s+(.+)$/m);
+const docTitle = heading ? heading[1].trim() : 'Document';
+
+/*
  * Printed, not screened. Dark backgrounds waste ink and read badly on paper, so this is
  * a light document whatever the app looks like; the one piece of colour is the accent on
  * headings, which is the app's own blue darkened enough to pass contrast on white.
  */
 const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Glossary</title>
+<html lang="en"><head><meta charset="utf-8"><title>${docTitle}</title>
 <style>
   @page { size: A4; margin: 18mm 16mm 20mm; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -95,7 +103,7 @@ await page.pdf({
   footerTemplate:
     '<div style="width:100%;font:8pt Helvetica,Arial,sans-serif;color:#8a929b;' +
     'padding:0 16mm;display:flex;justify-content:space-between;">' +
-    '<span>Wind Tunnel Simulator — Glossary</span>' +
+    `<span>Wind Tunnel Simulator — ${docTitle}</span>` +
     '<span class="pageNumber"></span></div>',
 });
 await browser.close();
