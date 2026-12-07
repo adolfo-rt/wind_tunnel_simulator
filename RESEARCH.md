@@ -1,382 +1,332 @@
 # The reasoning behind the simulator
 
-*How the aerodynamics research shaped what the web application actually does.*
+*The engineering ideas the project is built on, and where every part of the finished
+product comes from.*
 
 **Research question.** How can the principles of aerodynamics and engineering be used to
 increase the fuel efficiency of commercial airplanes while maintaining passenger capacity,
 comfort and safety?
 
-This document is the chain of reasoning from that question to the product: what the
-physics says, which parts of it can be computed in a browser, why the application is built
-out of three different methods rather than one, and where each idea from the research
-appears on screen. Terms are defined on first use; [GLOSSARY.md](GLOSSARY.md) carries
-fuller definitions of all 58.
+This document explains the thinking that turned that question into a working wind tunnel
+in a web page: what the physics says, what a browser can honestly compute, and which part
+of the finished product each idea became. [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
 ---
 
-## 1. Why the question becomes a drag question
+## 1. Why the question becomes a question about drag
 
-An airliner in cruise is in equilibrium. It is neither climbing nor accelerating, so two
-balances hold at once:
+A plane flying level is in balance. Two things are true at the same time:
 
-- **Lift equals weight.** The wing must hold up whatever the aircraft weighs.
-- **Thrust equals drag.** The engines must exactly cancel the resistance of the air.
+- The wings hold up exactly what the plane weighs.
+- The engines push forward exactly as hard as the air holds the plane back.
 
-Fuel is burned to make thrust, so fuel burn is set by drag. Spelled out over a distance:
+Fuel is burned to push forward. So fuel burn is set by how hard the air holds the plane
+back — by **drag**. Make a plane that slips through the air more easily for the same
+weight and it burns less fuel for the same journey. That ratio, lift over drag, is the
+single number that decides how efficient an airliner is.
 
-> fuel per kilometre = (specific fuel consumption) × (drag)
+That is what makes the question answerable. "More efficient" is an opinion. "Holds more
+weight up for less drag" is a measurement.
 
-and drag, for a given weight, is governed by the ratio of lift to drag — **L/D**. An
-aircraft with L/D of 20 needs one newton of thrust for every twenty newtons it weighs.
-Doubling L/D halves the fuel for the same journey.
-
-This is what turns a broad question about efficiency into something a simulator can
-attack. "More efficient" is vague. "Higher L/D at the cruise condition, at the same seat
-count" is a number, and a number can be computed, checked against published figures, and
-compared across seventy years of aircraft.
-
-It also fixes the unit the whole project reports in. The question says *while maintaining
-passenger capacity*, so efficiency cannot be measured per aircraft — a bigger aeroplane
-burning more fuel may still be carrying far more people. Everything is reported as
-**kilograms of fuel per seat per 100 km**, which is the only form in which a 1949 Comet
-and a 2016 737 MAX can be fairly compared.
+It also decides what the project reports. The question says *while maintaining passenger
+capacity*, so efficiency cannot be counted per plane — a bigger plane burns more fuel and
+may still be doing far better, because it is carrying far more people. Everything in the
+application is reported **per seat**, which is the only fair way to put a 1949 airliner
+next to a 2016 one.
 
 ---
 
-## 2. The kinds of drag, and why the distinction is the whole argument
+## 2. Three kinds of drag, and why the difference is the point
 
-Drag is not one thing. It is several physically distinct losses that happen to add up, and
-they matter separately because **each one responds to a different design decision**. If
-the project reported a single drag number, it could show *that* aircraft improved but
-never *why* — and the "why" is the research question.
+Drag is not one thing. It is several separate losses that happen to add up — and they
+matter separately, because **each one is cured by a different piece of engineering**. A
+single drag number could show *that* planes got better. Only the breakdown shows *why*,
+and the why is the research question.
 
-### 2.1 Induced drag — the price of lift
+### The price of lift
 
-A finite wing makes lift by having higher pressure underneath than above. At the wingtip
-that difference has nowhere to go but around the tip, which sets the air rotating. Those
-vortices trail behind the aircraft and tilt the local airflow downwards over the wing
-(*downwash*). The lift force, being perpendicular to the local flow, is tilted backwards
-with it. The backwards component is **induced drag**: it is not friction, it is the
-energy left in the rotating wake.
+A wing lifts by holding higher pressure underneath than above. At the wingtip that
+difference escapes around the end, and the air starts spinning. Those spinning trails
+drag behind the plane and tip the airflow slightly downward over the wing, which tips the
+lift force slightly backwards. The backwards part is **induced drag**. It is not rubbing
+or friction — it is energy left behind in spinning air.
 
-It depends on only three things:
+What it depends on is short: how much weight is being held up, how far apart the wingtips
+are, and how evenly the lifting work is shared along the wing. Wing *area* does not come
+into it. Span does.
 
-> induced drag = lift² ⁄ (q · π · b² · e)
+> **Cured by:** long, slender wings. Lift spread smoothly from root to tip. Wingtip
+> devices that make the tip behave as though the wing were longer than it is.
 
-where *q* is dynamic pressure, *b* is the **wingspan**, and *e* is the **span efficiency**
-— how evenly the lift is spread across the span, with 1.0 being the theoretical best. Wing
-*area* does not appear. Span does, and squared.
+### The price of existing
 
-**Design consequences:** long thin wings; loading spread smoothly from root to tip;
-wingtip devices that make the tip behave as if the span were longer. Induced drag falls as
-speed rises, so it dominates at low speed and is a modest but far from negligible share at
-cruise.
+Air sticks to a surface. A thin layer of slowed-down air forms over every part of the
+plane, and dragging that layer along costs force. Thick or blunt shapes cost more than
+slender ones. Corners where two parts meet cost more again, because the slowed layers
+from both merge into one thicker, stickier layer. Gaps, rivet heads and unsealed joints
+all add their own small share. Together this is **parasite drag** — what the plane costs
+simply by being there, lift or no lift.
 
-### 2.2 Parasite drag — the price of existing
+> **Cured by:** less surface for the same number of seats. Slender bodies and thin wings.
+> Smooth joins where parts meet. Flush, sealed skin.
 
-Everything that is not lift-dependent. It has three parts, all proportional to how much
-surface the air has to flow over (**wetted area**) and to the square of speed:
+### The price of speed
 
-- **Skin friction.** Air sticks to the surface (*no-slip*), so a thin **boundary layer**
-  forms in which speed goes from zero at the skin to free-stream just above it. Dragging
-  that layer along costs force. At cruise Reynolds numbers of about 5 × 10⁷ the layer is
-  turbulent over essentially the whole aircraft.
-- **Form (pressure) drag.** A thick or blunt body distorts the pressure field so that the
-  boundary layer does not fully recover its pressure at the rear. Handled as a *form
-  factor* multiplying skin friction — thickness, fineness and sweep all enter here.
-- **Interference.** Where two surfaces meet, their boundary layers merge into a thicker
-  one that separates more readily. A podded engine on a pylon under a wing makes two such
-  junctions and is the worst offender on a transport.
+Air can be squeezed. Even well below the speed of sound, the air racing over the top of a
+wing can reach it locally, and when it slows back down it does so through a sudden jump
+that throws energy away. The penalty is not gentle: once a plane passes its own limiting
+speed, the cost climbs very steeply for every extra bit of speed. This is **wave drag**.
 
-**Design consequences:** smaller wetted area for the same job; slender bodies; thin
-sections; clean junctions and fillets; sealed panel joints and flush rivets.
+> **Cured by:** sweeping the wing back, so the wing meets slower air than the plane is
+> actually flying through. Making it thinner. And — the great post-war advance — reshaping
+> the wing section itself so it can carry its load without the violent speed-up that causes
+> the jump in the first place.
 
-### 2.3 Wave drag — the price of speed
+### Why it matters that there are three
 
-Air is compressible. Even at a cruise Mach of 0.78 the flow accelerating over the upper
-surface of a wing can reach the local speed of sound. When it does, it must return to
-subsonic through a **shock wave**, and a shock is a thermodynamic loss. The drag rise is
-abrupt: past the **drag-divergence Mach number** it grows roughly as the *fourth power* of
-how far past you are. Five per cent past costs little; fifteen per cent costs eight times
-as much.
-
-**Design consequences:** sweep the wing, so the section sees a slower component of the
-stream; make it thinner; and — the great post-war advance — reshape the section itself so
-that it carries its lift without the violent acceleration that causes the shock. This is
-the **supercritical** airfoil, and it is worth about 0.08 in Mach number, which at a fixed
-cruise speed is the difference between flying past drag divergence and flying short of it.
-
-### 2.4 Why the split is the finding
-
-Three losses; three different cures. The research conclusion the whole application is
-built to demonstrate is that **the fuel gain from 1949 to today was not one invention but
-the simultaneous attack on all three**, and that the balance between them shifts as the
-aircraft improve. That is a claim about numbers, and numbers are what the simulator
-produces.
+Three losses, three different cures, and no cure helps with the others. A wing long enough
+to beat the first is heavy and has a lot of surface, which hurts the second. A wing thin
+enough to beat the third is harder to build strong and has less room for fuel. **Designing
+an airliner is choosing a balance between them**, and the way that balance has shifted over
+seventy years is exactly what the application sets out to show.
 
 ---
 
-## 3. Why one method cannot produce all three
+## 3. What a web page can honestly compute
 
-The natural instinct is to simulate the air, measure the pressure on the aircraft's skin,
-add it up, and read off the drag. This does not work, and the reason is not a limitation
-of the browser.
+The obvious plan is to simulate the air, look at the pressure pushing on the plane's skin,
+add it up, and read off the drag. This does not work, and the reason is not that browsers
+are slow.
 
-### 3.1 d'Alembert's paradox
+**Simulated air with no stickiness gives exactly zero drag.** If the air is treated as
+perfectly slippery, the pressure pushing backwards on the front of a shape is precisely
+cancelled by pressure pushing forwards on the back. The answer is not approximately zero;
+it is exactly zero, every time, and it has been known to be so since the eighteenth
+century. Real pressure drag exists only because that thin sticky layer changes the picture
+near the back — and that layer, on a real airliner, is about a hundred-thousandth of the
+width of the wing. Nothing running in a browser can resolve it.
 
-Integrate the pressure of an **inviscid** (frictionless) flow over any closed body and the
-answer is exactly zero drag. The pressure that pushes backwards on the front is exactly
-balanced by pressure pushing forwards on the back. This is not a numerical error; it is a
-theorem, and *every* inviscid method must obey it. Real pressure drag exists only because
-the boundary layer thickens and changes the pressure field at the rear — and resolving a
-boundary layer a hundred-thousandth of a chord thick is far beyond anything a web page can
-do.
+There is a second wall. The grid of cells the air is solved on cannot be made fine enough:
+an airliner's wing is **thinner than a single cell**. Trying to treat it as a solid wall
+smears the pressure signal away completely — and this was measured, and it got worse the
+finer the grid was made.
 
-**So parasite drag can never come from this project's own flow solver.** Recognising that
-early is what stopped the project from spending its effort refining a number that was
-guaranteed to be zero.
+Recognising both walls early is what stopped the project from spending months polishing a
+number that was guaranteed to come out zero.
 
-### 3.2 Resolution
+---
 
-A real airliner at cruise sits at Reynolds 5 × 10⁷. A grid fine enough to resolve its
-boundary layer would need more cells than a browser has memory for, by several orders of
-magnitude. Meanwhile a 737's wing is *thinner than one grid cell* at any resolution a
-browser can run — so a no-slip wall on it grows a numerical shear layer metres thick and
-buries the surface pressure signal entirely. This was measured, and it got worse as the
-grid was refined.
+## 4. The answer: several methods, one airflow
 
-### 3.3 The resolution adopted: three methods, one field
+So the application does not use one method. It uses four kinds of knowledge, each applied
+to the job it is genuinely good at, and **each one labelled on screen so no one is misled
+about which is which**.
 
-| Quantity | Method | Status on screen |
+| On screen | Where it comes from | Why this source |
 |---|---|---|
-| The visible flow — streamlines, wake, slice | Incompressible Navier–Stokes on a 3D grid, solved on the GPU | **Simulated** |
-| Surface pressure, span loading, **induced drag** | Vortex lattice, wake integrated in the Trefftz plane | **Simulated** |
-| **Parasite** and **wave** drag | Published handbook correlations | **Derived** |
-| Mass, seats, fuel consumption, span, wing area | Manufacturer data | **Published** |
+| The moving air: streamlines, the slice, the wake | The equations of fluid motion, solved on a grid of cells by the graphics card | The only way to get a whole flow field to look at and read from |
+| Surface pressure, how the load is shared along the wing, and **induced drag** | A lattice of horseshoe-shaped vortices covering the wing, solved so that no air passes through it | **This is the method these planes were actually designed with.** It is exactly right for smooth flow over a slender wing at a small angle — which is cruise |
+| **Parasite** and **wave** drag | Published handbook formulas, each cited in the code | An honest substitute for something no inviscid method can produce. These are the same formulas a design office used before modern computing |
+| Weight, seat count, engine fuel consumption, span, wing area | Manufacturer data | Facts, not estimates. Never adjusted to make the results agree |
 
-Each is the right tool for its own job, and each is *labelled* on screen so a viewer is
-never misled about which is which. The vortex lattice is not a compromise: it is the
-method the aircraft in the roster were actually designed with, and it is used here for
-exactly what it is good at — attached flow on a slender wing at a small angle, which is
-cruise.
+The handbook formulas are not a shortcut invented for this project. Each is a known result
+with a name behind it: a standard curve for how much the sticky layer costs at a given
+size and speed; shape corrections for how much extra a thick body, a thin wing, or an
+engine pod costs; a correction for the corners where parts meet; a formula for the speed at
+which a wing of a given thickness and sweep starts making shock waves; and one for how
+steeply the cost climbs after that. Where the code uses one, the comment beside it names it
+and says what it is worth and where it stops being valid.
 
----
+### One airflow behind everything
 
-## 4. Coherence: everything reads the same air
+The rule the project was built on was *physical consistency over looking pretty*. In
+practice that means **one solved airflow feeds every single thing on screen**. The smoke
+trails, the coloured slice, the swirl behind the wingtips and the pressure colours on the
+skin are all views of the same answer, so they cannot disagree with each other. The swirl
+you can see behind a wingtip is the same spinning air that produced the induced drag figure
+in the analysis sheet.
 
-The project's governing rule was *physical consistency over looking pretty*. In practice
-that means a single solved velocity field feeds every visual: the streamlines, the
-coloured slice, the swirl behind the wingtips and the surface-pressure colouring are all
-different views of one solution, so they cannot contradict one another. A wingtip vortex
-visible in the smoke is the same circulation the lattice solved and the same circulation
-that appears in the induced-drag figure.
+The easy alternative — animating convincing-looking air and separately printing numbers
+from a table — would have been a demonstration dressed up as an experiment.
 
-The alternative — animating plausible-looking air and separately printing numbers from a
-lookup table — would have been far easier and would have been a demonstration, not an
-experiment.
-
-The same rule forced a subtler fix. Wetted area is measured off the actual triangle mesh,
-which is a feature: it accounts for the shape really built. But it means the number depends
-on how finely that shape was tessellated — a 787 at high detail has 1.6% more wetted area,
-and 1.6% more parasite drag, than at low. Once quality settings let a viewer change mesh
-detail, a *rendering* setting was steering the *physics*. The aerodynamic measurement is
-now pinned to one detail level regardless of what is being displayed.
+That rule caught a subtle fault, too. Surface area is measured off the actual 3D shape,
+which is good: it counts the plane that was really built, not a tidy formula for one. But
+it means the answer depends on how finely that shape was divided into triangles. Once the
+quality settings let a viewer change that, a *picture* setting was quietly changing the
+*physics*. The measurement is now locked to one setting no matter what is being displayed.
 
 ---
 
-## 5. The aircraft has to be flown, not described
+## 5. The plane has to be flown, not described
 
-An aircraft is not in equilibrium merely because its wing can generate lift. It must be
-**trimmed**: the lift must equal the weight *and* the pitching moments about the centre of
-gravity must cancel, which the horizontal tailplane does by carrying a small load of its
-own.
+A plane is not in balance just because its wing can make lift. It also has to be **trimmed**
+— the tail has to carry a small load of its own to stop the nose pitching up or down. Every
+airliner cruises with its tail pushing gently downward, and that costs fuel.
 
-This was originally skipped, and the error it caused is instructive. Untrimmed, the model
-let the tailplane carry whatever lift happened to fall out — an A340 carried 8% of its lift
-*downward*, a 737 MAX 7% *upward*. A short-span surface carrying several per cent of the
-lift is very expensive in induced drag, and it wrecked the modern, highly loaded aircraft
-worst: an A350 reported span efficiency 0.733 against 0.912 for its wing alone, while a
-near-identical 787 wing read 0.938. That was a difference between the models, not between
-the aeroplanes.
+The project originally skipped this, and the mistake is worth recording because of how it
+was found. Left untrimmed, the tail carried whatever load happened to fall out of the
+arithmetic — on some planes pushing down, on others pushing up, by a lot. A tail is short
+and so is very expensive at making lift, so this wrecked the results, and it wrecked the
+newest planes worst of all. Two nearly identical modern wings came out far apart. That was
+a difference between the models, not between the aeroplanes.
 
-Solving properly for angle of attack *and* stabiliser setting together, with the centre of
-gravity at 25% of the mean aerodynamic chord for every aircraft, fixed it: every aircraft
-now carries a small download, two to six per cent of weight for nineteen of the twenty, and
-the A350's span efficiency reads 0.982.
+Solving properly — finding the nose angle **and** the tail setting together, so the weight
+is held up with nothing left over trying to rotate the plane — fixed it.
 
-Removing that error uncovered a second one hiding behind it. With the spurious tail upload
-gone, **all twenty aircraft reported L/D above the published figure** — twenty out of
-twenty is a missing term, not scatter. The component build-up had no interference factors
-and no leakage allowance; the bogus tail load had been standing in for them. Adding both,
-with published values and no tuning, took the mean error from 12.8% to 7.4%.
+And fixing it uncovered a second mistake hiding behind the first. With the false tail load
+gone, **every single plane came out better than its published figure** — all of them, which
+means something is missing, not that the results are noisy. The missing pieces were the
+costs of corners and of leaks: the false tail load had been standing in for them. Adding
+them, with published values and nothing tuned, brought the results into line.
 
-Two errors had been cancelling. Neither was visible until the other was fixed, and neither
-was findable by looking at the screen.
+Two mistakes had been cancelling each other out. Neither was visible until the other was
+fixed, and neither could have been found by looking at the screen, because the airflow
+looked convincing the whole time.
 
 ---
 
 ## 6. From drag to the answer
 
-With the aircraft trimmed, the drag assembled and the published fuel consumption applied:
+Once the plane is trimmed, the drag is assembled and the engine's published fuel
+consumption is applied, the whole thing comes down to one line: fuel burned depends on how
+hard the engines must push, and how thirsty they are while pushing. Divide by seats, and
+every airliner in the roster can be put on one chart against the year it first flew.
 
-> fuel per seat per 100 km = (TSFC × total drag × 100 km ⁄ speed) ⁄ seats
+That chart is the argument the project exists to make. What it shows is that a seat flown
+today costs roughly **one sixth** of the fuel a seat cost in 1949 — and the drag breakdown
+beside it shows that this did not come from one clever invention. It came from attacking
+all three drags at once, over decades: better wing sections and sweep pushing back the
+speed limit, cleaner and smaller surfaces cutting the cost of simply existing, longer and
+better-loaded wings cutting the price of lift, and far more efficient engines turning less
+drag into much less fuel.
 
-Every one of the 21 aircraft is solved this way, from the same code the application runs,
-and charted against the year it first flew.
+The breakdown also shows something that could not have been guessed: **the balance has
+shifted**. The cost of simply existing has been cut back so successfully that on a modern
+airliner the price of lift is now a much bigger share of the total than it was on the first
+jets. That is the reason today's new wings are so long and slender, and why so much
+attention goes to their tips. The model was not told to produce that result; it fell out of
+it.
 
-### What comes out
-
-| | 1949 Comet 1 | 2016 737 MAX 8 |
-|---|---|---|
-| Fuel per seat per 100 km | **8.5 kg** | **1.3 kg** |
-
-A factor of about six. The chart makes the shape of the improvement visible: a steep fall
-through the 1960s, then a slower, harder-won decline that is still going. It is not a
-clean curve, and the scatter is itself informative — long-haul widebodies sit above
-short-haul narrowbodies of the same era, because carrying the fuel for a long flight costs
-fuel.
-
-The drag breakdown shows *where* it came from, and this is the part that could not have
-been guessed:
-
-| | Induced share | Parasite share |
-|---|---|---|
-| Comet 1, Caravelle (1949–55) | 20–21% | 79–80% |
-| 707, DC-8, 727, 747, A300 (1957–72) | 29–38% | 62–71% |
-| Modern narrowbodies (737 MAX, A320neo) | 32–33% | 67–68% |
-| Modern widebodies (787, A350, A380) | 40–50% | 50–60% |
-
-Parasite drag has been attacked so successfully — smaller wetted area for the seats
-carried, cleaner surfaces, better junctions — that **induced drag has grown from about a
-fifth of the total on the earliest jets to a third on modern narrowbodies and a half on the
-largest widebodies**. That is precisely why the modern design levers are the induced ones:
-high aspect ratio, long carbon-fibre wings, sharklets and raked tips. The research prediction and the model's own numbers agree, and the model was not told
-to produce that result.
-
-A second finding is one of silence. **Wave drag is zero for every subsonic aircraft in the
-roster at its own cruise condition.** That is not the model failing to find any: it is the
-correct answer, and it is a design result. Every one of these aircraft cruises just below
-its own drag-divergence Mach, because cruising past it would be ruinous and cruising far
-below it would waste the speed. Sweep, thinness and supercritical sections are what let
-later aircraft put that boundary at a higher Mach number — the benefit shows up as speed
-gained rather than drag paid.
+One more result is a silence. **No subsonic plane in the roster pays any wave drag at its
+own cruising speed.** That is not the model failing to find any — it is the right answer,
+and it is itself a design result. Every one of these planes cruises just below its own
+limiting speed, because going past it would be ruinous and staying far below it would waste
+speed that was paid for. The benefit of sweep, thinness and better wing sections shows up
+as *speed gained*, not as drag saved.
 
 ---
 
-## 7. Checking it
+## 7. Checking it against things known before computers
 
-The model is checked against results that were known before computers existed, because
-those are the ones a new piece of software cannot have been accidentally fitted to:
+A model can always be made to agree with the thing it was built from. So it is checked
+against results that were established long before this project, or any computer, existed —
+cases with exact known answers that it could not have been accidentally fitted to:
 
-- An **elliptical planform** reaches the theoretical minimum induced drag.
-- The **lift-curve slope** approaches 2π per radian as the span grows.
-- **Prandtl's biplane interference factor** is reproduced at both of its exact limits.
-- A **NACA 0012** section reproduces its measured pressure distribution.
-- A **Rankine ovoid** matches its closed-form solution.
+- A wing of ideal shape reaches the theoretical best possible value for the price of lift.
+- A long wing's lift grows with angle at the rate classical theory says it must.
+- Two wings stacked above one another interfere with each other by exactly the amount a
+  century-old result predicts, at both ends of the range.
+- A standard test wing section reproduces the pressure pattern measured on it in a real
+  wind tunnel.
+- A simple rounded body reproduces its exact pencil-and-paper solution.
 
-Against published cruise L/D for the whole roster, the mean absolute error is **7.4%**.
-Aircraft from 1980 onwards land within a few per cent; several within 1%.
+Against published figures for the whole roster, the model lands close for modern aircraft —
+several within a per cent or so.
 
-### The residual has a shape, and the shape is informative
+**The error that is left has a shape, and the shape is informative.** The oldest aircraft
+come out flattered: the model gives every plane a modern skin, and a 1949 airframe was
+covered in protruding rivets and unsealed joints that are not modelled at all. That was a
+much bigger share of drag then than now.
 
-The 1950s aircraft read **12–24% too good**. The likeliest reason is that the model gives
-every aircraft a modern skin: *excrescence drag* — protruding rivet heads, unsealed panel
-joints, the thousand small roughnesses of a 1949 airframe — is not modelled, and it was a
-far larger share of drag then than now.
-
-One line of code would close that gap. It was not added, and the reason is methodological:
-**a correction factor tuned until the chart looks right is not a measurement.** Published
-as an open error, the gap is evidence about what the model omits. Tuned away, it would be
-evidence about nothing. The A340 at +19% is a second outlier that era does not explain, and
-it is recorded as unexplained rather than quietly smoothed.
-
-The span efficiency is honestly bounded too: converged in method but not in grid, worth
-**±0.03**, which is about ±1% on L/D. Values slightly above 1.0 in the results are inside
-that band — discretisation, not a wing beating the theoretical minimum.
+One line of code would make that gap disappear. It was not added, and this is a deliberate
+methodological choice: **a correction invented until the chart looks right is not a
+measurement.** Left in the open, the gap is honest evidence about what the model leaves
+out. Tuned away, it would be evidence about nothing. One other aircraft is also out by more
+than its age explains, and it is recorded as unexplained rather than quietly smoothed over.
 
 ---
 
-## 8. What the model will not claim
+## 8. What the model refuses to claim
 
-Stating limits is part of the method, not an apology appended to it.
+Stating the limits is part of the method, not an apology stuck on the end.
 
-- **Supersonic flight.** Concorde is in the roster and is deliberately left blank. At Mach
-  2.02 these correlations describe the start of the transonic rise, not supersonic flow,
-  where wave drag comes from the volume distribution along the whole aircraft and needs a
-  different calculation. The application prints the reason where the number would be.
-- **Stall and separation.** An inviscid method has no mechanism for the flow breaking
-  away. The safety half of the research question therefore cannot be tested directly —
-  although the *wing twist* that guards against tip stall is modelled, and its fuel cost is
-  measured.
+- **Supersonic flight.** Concorde is in the roster and is deliberately left blank. Past the
+  speed of sound the formulas here stop describing reality, because wave drag then depends
+  on how the plane's bulk is distributed along its whole length and needs a different
+  calculation. The application prints the reason where the number would have been, rather
+  than printing a wrong number.
+- **Stalling.** The method has no way of representing air breaking away from a wing. The
+  safety half of the research question therefore cannot be tested head-on — although the
+  built-in twist that protects a wing from stalling at the tip first *is* modelled, and
+  what it costs in fuel *is* measured.
 - **Comfort.** Cabin noise, cabin pressure and ride quality are not modelled at all. This
-  is the real gap against the original question, and it is recorded as unmet rather than
-  claimed.
+  is the real gap against the original question, and it is written down as unmet rather
+  than claimed.
 
 ---
 
-## 9. Where the research appears in the product
+## 9. Where every idea ended up in the product
 
-| Research idea | What it became on screen |
+| Engineering idea | What it became |
 |---|---|
-| Lift = weight, thrust = drag at cruise | Every aircraft is trimmed to its own cruise weight before anything is reported |
-| Induced drag ∝ lift²/span² | Span, aspect ratio and wingtip device are selectable inputs; the wake rolls up and the swirl is visible |
-| Span efficiency measures how evenly lift is spread | Reported as a simulated figure, with its ±0.03 band stated |
-| Skin friction over wetted area | Wetted area measured off the real mesh; drag broken down by component in the analysis sheet |
-| Interference at junctions | A separate factor per component; nacelles carry the largest, and the breakdown shows it |
-| Drag divergence and the supercritical section | Airfoil family is a selectable property and moves the divergence Mach the sheet reports |
-| Drag is several distinct losses | The analysis sheet splits induced / parasite / wave rather than printing one number |
-| Three methods of differing confidence | Every figure carries a badge: **simulated**, **derived** or **published** |
-| Efficiency must hold seat count constant | The headline unit is fuel per seat per 100 km, never per aircraft |
-| Inviscid methods cannot give parasite drag | Stated in the interface beside the figures, not buried in a footnote |
+| A plane in level flight holds up its own weight | Every aircraft is trimmed to its real cruise weight before anything is reported |
+| Induced drag depends on span and how evenly lift is shared | Span, slenderness and wingtip device are properties you can select; the swirl they produce is visible in the tunnel |
+| Lift spread evenly across the span is the ideal | Reported as a measured figure, with an honest uncertainty band stated beside it |
+| The sticky layer costs force over every surface | Surface area measured off the real 3D shape; drag broken down by which part of the plane it came from |
+| Corners between parts cost extra | A separate penalty for each junction; engine pods carry the largest, and the breakdown shows it |
+| Wings start making shock waves at a speed set by thickness and sweep | Wing section family is a selectable property, and changing it moves the limiting speed the sheet reports |
+| Drag is several separate losses | The analysis sheet splits them apart rather than printing one number |
+| Different knowledge has different confidence | Every figure wears a badge: **simulated**, **derived** or **published** |
+| Efficiency must hold seat count constant | The headline figure is per seat, never per plane |
+| An inviscid method cannot produce parasite drag | Said plainly in the interface, next to the figures, not hidden in a footnote |
 
 ---
 
-## 10. Method, and what it cost
+## 10. How it was kept honest
 
-The working rule throughout was **measure, don't eyeball**. It is institutionalised as 333
-automatic tests and seven programs that drive the live page and measure what it actually
-renders.
+The working rule throughout was **measure, don't eyeball**: hundreds of automatic tests,
+plus a set of programs that drive the real page in a real browser and measure what it
+actually draws.
 
-That rule earned its keep repeatedly, because the most damaging faults in this project were
-all invisible:
+That rule earned its keep, because the worst faults in this project were all invisible:
 
-- The preview server returned the page's HTML for every file request, so **no application
-  code ran at all** — and every verification script had been dutifully measuring a blank
-  page.
-- The frame-rate meter reported 37 fps on a page running at 0.2 fps, because it was
-  discarding the slow frames it existed to detect.
-- The two cancelling trim errors in §5, each of which hid the other.
+- For a while the preview server returned the page's own HTML in place of every file, so
+  **none of the application's code ran at all** — and every checking program had been
+  dutifully measuring a blank page.
+- The frame-rate meter reported a smooth 37 frames a second on a page that was managing
+  about one frame every five seconds, because it was throwing away exactly the slow frames
+  it existed to catch.
+- The two cancelling trim mistakes in §5, each of which hid the other.
 
-None of these would have been caught by looking at the screen and finding it plausible. The
-airflow looked convincing throughout.
+Not one of these would have been caught by looking at the screen and finding it plausible.
+The airflow looked convincing throughout.
 
 ---
 
-## 11. Open questions
+## 11. Still open
 
-1. **The 1950s gap.** Excrescence drag is the hypothesis; it has not been tested. Modelling
-   it properly from rivet and joint counts would be the honest fix.
-2. **The A340 at +19%.** Era does not explain it. Unresolved.
-3. **The Comet's 12% tail download**, where every other aircraft needs 2–6%. Its tail is
-   small and its wing root chord long, so the moment arm the model gives it is short —
-   likely a geometry artefact, not yet confirmed.
-4. **Span efficiency grid convergence.** Refinement is not clean for a real planform
-   because results depend on where planform breaks fall relative to grid points, and
-   Richardson extrapolation does not remove the scatter.
-5. **Comfort and safety.** The half of the research question the simulator does not reach.
+1. **The oldest aircraft read too well.** Rivets and unsealed joints are the suspected
+   cause; that has not been proven, and modelling them properly would be the honest fix.
+2. **One aircraft is out by more than its age explains.** Unresolved.
+3. **One aircraft needs a much larger tail load than any other** — probably an artefact of
+   the shape the model builds for it, not yet confirmed.
+4. **The measure of how evenly lift is shared is not fully settled** on a real wing shape,
+   because the answer shifts slightly depending on where the wing's kinks fall relative to
+   the calculation grid.
+5. **Comfort and safety** — the half of the research question the simulator does not reach.
 
 ---
 
 ## Conclusion
 
-The research says fuel efficiency is an L/D problem; that L/D is set by three physically
-distinct drags; that each yields to a different design lever; and that no single
-browser-runnable method can compute all three. The application is built in exactly that
-shape — one coherent airflow field, a vortex lattice for what can be simulated, cited
-correlations for what cannot, published data labelled as such, and every limit stated where
-a viewer will see it.
+The engineering says efficiency is a drag problem; that drag is three separate losses, each
+answering to a different design decision; and that no single method a web page can run will
+produce all three. The product is built in exactly that shape:
 
-What it shows is a six-fold improvement in fuel per seat since 1949, achieved by attacking
-all three drags at once, and a shift in their balance that explains why today's new wings
-are long, thin and tipped with devices: parasite drag has been beaten down so far that the
-price of lift itself is now the biggest share left to pay.
+**one airflow behind everything on screen · a real design-office method for what can be
+simulated · published formulas, named and cited, for what cannot · manufacturer data
+labelled as such · and every limit stated where a viewer will actually see it.**
+
+What it shows is that a seat today flies on a fraction of the fuel it needed in 1949, won
+by attacking all three drags together — and that the balance between them has moved far
+enough that the price of lift is now the biggest share left to pay.
