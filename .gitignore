@@ -12,6 +12,7 @@ analysis*.png
 # that would churn the history on every wording change.
 GLOSSARY.pdf
 ACTION-PLAN.pdf
+SUCCESS-CRITERIA.pdf
 
 # Scratch diagnostics. They live in scripts/ because node has to resolve playwright
 # from the project, but they are session tools, not project assets - the keepers are

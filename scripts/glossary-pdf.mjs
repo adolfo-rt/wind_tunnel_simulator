@@ -23,7 +23,14 @@ const OUT = process.argv[3] ?? 'GLOSSARY.pdf';
  * leaves each one about 25mm wide, which wraps nearly every cell to four or five lines
  * and is readable only in the sense that nothing is cut off.
  */
-const LANDSCAPE = process.argv[4] === 'landscape';
+const FLAGS = process.argv.slice(4);
+const LANDSCAPE = FLAGS.includes('landscape');
+/* "compact" tightens type and padding, for a table that has to fit one page. */
+const COMPACT = FLAGS.includes('compact');
+const BODY_PT = COMPACT ? 8.8 : 10.5;
+const TABLE_PT = COMPACT ? 8.2 : 9.5;
+const CELL_PAD = COMPACT ? '3pt 5pt' : '4pt 7pt';
+const MARGIN = COMPACT ? 11 : 15;
 
 const body = execFileSync('pandoc', [SOURCE, '-f', 'gfm', '-t', 'html5'], {
   encoding: 'utf8',
@@ -46,15 +53,15 @@ const docTitle = heading ? heading[1].trim() : 'Document';
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${docTitle}</title>
 <style>
-  @page { size: A4 ${LANDSCAPE ? 'landscape' : 'portrait'}; margin: 15mm 14mm 16mm; }
+  @page { size: A4 ${LANDSCAPE ? 'landscape' : 'portrait'}; margin: ${MARGIN}mm ${MARGIN}mm ${MARGIN + 2}mm; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body {
     margin: 0;
-    font: 10.5pt/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font: ${BODY_PT}pt/${COMPACT ? 1.4 : 1.55} "Helvetica Neue", Helvetica, Arial, sans-serif;
     color: #15181d;
   }
   h1 {
-    font-size: 25pt; margin: 0 0 2pt; letter-spacing: -0.01em;
+    font-size: ${COMPACT ? 17 : 25}pt; margin: 0 0 2pt; letter-spacing: -0.01em;
     color: #0b0e13;
   }
   h1 + p { color: #4a5159; font-size: 10pt; margin-top: 0; }
@@ -65,7 +72,7 @@ const html = `<!doctype html>
     break-after: avoid; break-inside: avoid;
   }
   /* Each definition is one paragraph and should never be split across a page. */
-  p { margin: 0 0 7pt; break-inside: avoid; orphans: 3; widows: 3; }
+  p { margin: 0 0 ${COMPACT ? 5 : 7}pt; break-inside: avoid; orphans: 3; widows: 3; }
   strong { color: #0b0e13; }
   ul { margin: 0 0 8pt; padding-left: 16pt; }
   li { margin-bottom: 3pt; break-inside: avoid; }
@@ -90,11 +97,11 @@ const html = `<!doctype html>
    */
   table {
     border-collapse: collapse; width: 100%; margin: 8pt 0 10pt;
-    font-size: 9.5pt; break-inside: auto;
+    font-size: ${TABLE_PT}pt; break-inside: auto;
   }
   thead { display: table-header-group; }
   tr { break-inside: avoid; }
-  th, td { border: 0.6pt solid #c9d3df; padding: 4pt 7pt; text-align: left; vertical-align: top; }
+  th, td { border: 0.6pt solid #c9d3df; padding: ${CELL_PAD}; text-align: left; vertical-align: top; }
   th { background: #eef2f6; color: #0b0e13; }
 </style></head><body>
 ${body}
@@ -114,12 +121,15 @@ await page.pdf({
   format: 'A4',
   landscape: LANDSCAPE,
   printBackground: true,
-  margin: { top: '15mm', bottom: '16mm', left: '14mm', right: '14mm' },
+  margin: {
+    top: `${MARGIN}mm`, bottom: `${MARGIN + 2}mm`,
+    left: `${MARGIN}mm`, right: `${MARGIN}mm`,
+  },
   displayHeaderFooter: true,
   headerTemplate: '<div></div>',
   footerTemplate:
     '<div style="width:100%;font:8pt Helvetica,Arial,sans-serif;color:#8a929b;' +
-    `padding:0 ${LANDSCAPE ? 14 : 16}mm;display:flex;justify-content:space-between;">` +
+    `padding:0 ${MARGIN}mm;display:flex;justify-content:space-between;">` +
     '' +
     `<span>Wind Tunnel Simulator — ${docTitle}</span>` +
     '<span class="pageNumber"></span></div>',

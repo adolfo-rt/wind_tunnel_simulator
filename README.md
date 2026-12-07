@@ -44,6 +44,10 @@ there if phrases like "pressure coefficient" or "induced drag" are not already f
 specification and how it was verified, and a register of the defects that had to be
 found and redone — including the ones that were only findable by measuring.
 
+[**SUCCESS-CRITERIA.md**](SUCCESS-CRITERIA.md) scores the project against the targets
+as they were set before any of the website existed: twenty criteria, each marked met,
+partly met or not met, with the evidence beside it. Four are honestly not met.
+
 ## Project stages
 
 The project is built in stages, each independently testable.
