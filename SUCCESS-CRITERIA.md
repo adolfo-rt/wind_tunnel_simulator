@@ -1,21 +1,20 @@
 # Success criteria
 
-Set by the project's ground rules **before any of the website was built**, so they test it
-rather than describe it. Mark each row ✅ **Met** · ⚠️ **Partly met** · ❌ **Not met**, and
-write the evidence beside it — the figure, the test or the page that shows it.
+The targets set before any of the website was built, so they test it rather than describe
+it. Mark each row ✅ **Met** · ⚠️ **Partly met** · ❌ **Not met**, and write what shows it.
 
 <!-- The runs of &nbsp; in the last two columns are spacers: an empty cell collapses to
      the width of its heading, leaving no room to write the mark or the evidence. -->
 
-| | Target set before development | Met | Evidence |
+| | Target | Met | Evidence |
 |---|---|---|---|
-| **Answering the question** | Fuel per passenger shown for every aircraft, 1949 to today | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
-| | Large and small aircraft compared fairly, never per aircraft | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| | *Which* design changes produced the gain, separately measurable | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| | Passenger comfort and safety accounted for, not quietly dropped | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| **Being right** | One calculation behind everything on screen, so nothing can disagree | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| | Checked against results proven in wind tunnels before computers | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| | Within about 10% of published figures | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| | No number tuned to fit the chart | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| **Honest limits** | What the method cannot do said plainly, every gap named | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
-| **How it was built** | Result tested at the end of every stage, nothing finished unmeasured | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| **Answering the question** | Show if planes use less fuel per passenger now than in 1949 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; |
+| | Compare big and small planes fairly | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| | Show which design changes saved the fuel | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| | Include passenger comfort and safety | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| **Being right** | Use one calculation for everything on screen | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| | Check the results against real wind tunnel tests | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| | Get within about 10% of published figures | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| | Never change a number to make the chart look better | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| **Honest limits** | Say clearly what the model cannot do | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
+| **How it was built** | Test the result at the end of every stage | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | |
