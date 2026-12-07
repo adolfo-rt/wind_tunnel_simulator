@@ -18,6 +18,12 @@ import { chromium } from 'playwright';
 
 const SOURCE = process.argv[2] ?? 'GLOSSARY.md';
 const OUT = process.argv[3] ?? 'GLOSSARY.pdf';
+/*
+ * Pass "landscape" for a document built around a wide table. Six columns on portrait A4
+ * leaves each one about 25mm wide, which wraps nearly every cell to four or five lines
+ * and is readable only in the sense that nothing is cut off.
+ */
+const LANDSCAPE = process.argv[4] === 'landscape';
 
 const body = execFileSync('pandoc', [SOURCE, '-f', 'gfm', '-t', 'html5'], {
   encoding: 'utf8',
@@ -40,7 +46,7 @@ const docTitle = heading ? heading[1].trim() : 'Document';
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${docTitle}</title>
 <style>
-  @page { size: A4; margin: 18mm 16mm 20mm; }
+  @page { size: A4 ${LANDSCAPE ? 'landscape' : 'portrait'}; margin: 15mm 14mm 16mm; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body {
     margin: 0;
@@ -106,13 +112,15 @@ await page.goto(`file://${process.cwd()}/${tmp}`, { waitUntil: 'load' });
 await page.pdf({
   path: OUT,
   format: 'A4',
+  landscape: LANDSCAPE,
   printBackground: true,
-  margin: { top: '18mm', bottom: '20mm', left: '16mm', right: '16mm' },
+  margin: { top: '15mm', bottom: '16mm', left: '14mm', right: '14mm' },
   displayHeaderFooter: true,
   headerTemplate: '<div></div>',
   footerTemplate:
     '<div style="width:100%;font:8pt Helvetica,Arial,sans-serif;color:#8a929b;' +
-    'padding:0 16mm;display:flex;justify-content:space-between;">' +
+    `padding:0 ${LANDSCAPE ? 14 : 16}mm;display:flex;justify-content:space-between;">` +
+    '' +
     `<span>Wind Tunnel Simulator — ${docTitle}</span>` +
     '<span class="pageNumber"></span></div>',
 });
