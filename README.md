@@ -35,10 +35,11 @@ failed", while the build and tests still pass.
 
 ## New to aerodynamics?
 
-[**RESEARCH.md**](RESEARCH.md) is the reasoning behind the whole thing: why the research
-question becomes a drag question, the three kinds of drag and the different design lever
-each one answers to, why no single browser-runnable method can compute all three, and
-where every idea from the research ends up on screen.
+[**RESEARCH.md**](RESEARCH.md) is the aerodynamic theory the project rests on: chord and
+camber, angle of attack, the link between speed and pressure worked through with Bernoulli
+and real numbers, how the pressure pattern over an airfoil makes lift, stagnation points,
+wakes and wingtip vortices, the three kinds of drag and the balance between them,
+supercritical wings, and what seventy years of technology did to fuel per seat.
 
 [**GLOSSARY.md**](GLOSSARY.md) defines every term this project uses — lift, drag,
 surface pressure, angle of attack, span efficiency and the rest — grouped by subject
