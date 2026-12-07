@@ -35,6 +35,11 @@ failed", while the build and tests still pass.
 
 ## New to aerodynamics?
 
+[**RESEARCH.md**](RESEARCH.md) is the reasoning behind the whole thing: why the research
+question becomes a drag question, the three kinds of drag and the different design lever
+each one answers to, why no single browser-runnable method can compute all three, and
+where every idea from the research ends up on screen.
+
 [**GLOSSARY.md**](GLOSSARY.md) defines every term this project uses — lift, drag,
 surface pressure, angle of attack, span efficiency and the rest — grouped by subject
 rather than alphabetically, with a real figure from the roster against each one. Start

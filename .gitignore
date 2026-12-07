@@ -13,6 +13,7 @@ analysis*.png
 GLOSSARY.pdf
 ACTION-PLAN.pdf
 SUCCESS-CRITERIA.pdf
+RESEARCH.pdf
 
 # Scratch diagnostics. They live in scripts/ because node has to resolve playwright
 # from the project, but they are session tools, not project assets - the keepers are
