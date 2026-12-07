@@ -74,10 +74,20 @@ const html = `<!doctype html>
     font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9.2pt;
     background: #eef2f6; padding: 0.5pt 3pt; border-radius: 2pt;
   }
+  /*
+   * Long tables flow across pages; individual rows do not split.
+   *
+   * Keeping a whole table together looks tidier until a table is taller than a page:
+   * it then gets pushed to a fresh page, overflows it anyway, and leaves the page
+   * before it nearly empty. Breaking between rows and repeating the header is what
+   * print actually wants.
+   */
   table {
     border-collapse: collapse; width: 100%; margin: 8pt 0 10pt;
-    font-size: 9.5pt; break-inside: avoid;
+    font-size: 9.5pt; break-inside: auto;
   }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
   th, td { border: 0.6pt solid #c9d3df; padding: 4pt 7pt; text-align: left; vertical-align: top; }
   th { background: #eef2f6; color: #0b0e13; }
 </style></head><body>

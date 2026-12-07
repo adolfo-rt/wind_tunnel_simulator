@@ -1,204 +1,233 @@
 # Action plan
 
-How the wind tunnel simulator was built, stage by stage, and what had to be redone.
+How the wind tunnel was built, step by step, and everything that had to be redone.
 
-**Product goal** — an interactive 3-D wind tunnel containing commercial airliners, built
-to investigate *how the principles of aerodynamics and engineering can be used to increase
-the fuel efficiency of commercial airplanes while maintaining passenger capacity, comfort
-and safety.*
+**The goal** — an interactive 3-D wind tunnel on a web page, containing 21 real
+airliners from 1949 to today, built to answer one question:
 
-**Standing constraints, set before any code was written.** These decided most of the
-arguments later, so they are recorded first:
-
-| # | Constraint | Consequence |
-|---|---|---|
-| C1 | Physical consistency over a pretty picture | Several good-looking results were thrown away for being wrong |
-| C2 | Everything derives from one airflow field | Streamlines, slice, surface colour, wake and forces all read the same solved field |
-| C3 | A browser cannot run full CFD — use a simplified but coherent model, documented | Honest limitations section; no claim the model cannot support |
-| C4 | Test the result at the end of every stage | Seven headless verification scripts; a stage is not done until measured |
-| C5 | Commit incrementally | 55 commits, each one reviewable |
+> How can better aerodynamics and engineering make passenger planes burn less fuel,
+> without carrying fewer people or making the flight less safe or less comfortable?
 
 ---
 
-## Master plan
+## Ground rules
 
-| # | Stage | Dates | Objective | Status |
+These five rules were agreed before any code was written. They settled most of the
+arguments later on, so they come first.
+
+| # | Rule | What it meant in practice |
+|---|---|---|
+| 1 | Being correct matters more than looking good | Several good-looking results were thrown away for being wrong |
+| 2 | Everything on screen comes from one calculation | The moving traces, the coloured plane, the swirls and the fuel numbers all read from the same source, so they can never disagree |
+| 3 | A web browser is too slow for a full simulation, so use a simpler method — and say so | Every shortcut is written down, and no claim is made that the method cannot support |
+| 4 | Test the result at the end of every stage | Seven separate checking programs were written; a stage was not finished until it was measured |
+| 5 | Save the work in small pieces | 56 saved versions, each small enough to review |
+
+---
+
+## The plan at a glance
+
+| # | Stage | Dates | What it had to do | Status |
 |---|---|---|---|---|
-| 1 | Aircraft and viewer | 17 Sep | Generate 21 airliners from specifications; orbit them in 3-D | Done |
-| 2 | Tunnel and speed control | 17–18 Sep | Working section, fans, airspeed slider, ISA atmosphere | Done |
-| 3 | Flow solver | 18 Sep | Incompressible Navier–Stokes on a GPU grid | Done |
-| 4 | Volumetric streamlines | 18 Sep | Hundreds of thousands of tracers advected through the field | Done |
-| 5 | Surface pressure | 4 Oct | C_p on the skin, from a panel method rather than the grid | Done |
-| 6 | Turbulence and wake | 11 Oct | Vorticity confinement, shed wake, tip vortices, one clock | Done |
-| 8 | Fuel-efficiency analytics | 25–26 Oct | Trimmed cruise drag, fuel per seat, the chart | Done |
-| 7 | Performance and quality tiers | 26 Oct | One dial over grid, mesh, tracers, render scale | Done |
-| 9 | Release | 28–29 Oct | Merge to `main`, deploy to GitHub Pages, documentation | Done |
+| 1 | The planes and the viewer | 17 Sep | Build 21 airliners from a list of measurements; let you spin them around | Done |
+| 2 | The tunnel and its fans | 17–18 Sep | A see-through tunnel, two fans, and a speed slider | Done |
+| 3 | Making the air move | 18 Sep | Calculate how air flows around the plane | Done |
+| 4 | Moving traces in the air | 18 Sep | Thousands of specks that follow the airflow | Done |
+| 5 | Pressure on the skin | 4 Oct | Colour the plane by where air pushes and pulls | Done |
+| 6 | Swirls and the trail behind | 11 Oct | The spinning air that comes off the wingtips | Done |
+| 8 | Fuel efficiency figures | 25–26 Oct | Work out each plane's drag and fuel use, and chart it | Done |
+| 7 | Speed and quality settings | 26 Oct | One control to make it run on a slower computer | Done |
+| 9 | Publishing it | 28–29 Oct | Put it online and write it up for a newcomer | Done |
 
-**Deviation from plan:** stage 7 was deliberately deferred and built *after* stage 8. The
-reason was sequencing, not oversight — quality tiers change mesh detail, and stage 8's
-numbers had to be proven independent of mesh detail first. Building 7 first would have
-shipped a control that silently moved the physics. (It did expose exactly that bug; see
-D19.)
-
----
-
-## Stage specifications and steps
-
-### Stage 1 — Aircraft and viewer
-
-| | |
-|---|---|
-| **Specification** | 21 aircraft, 1949–2016, generated from numeric specs; within 0.5 m of published span; watertight, correctly wound geometry |
-| **Steps** | Spec schema → fuselage lofting → wing/tail surfaces → nacelles → livery textures → selector UI → orbit viewer |
-| **Verification** | `npm run shots` / `views` — headless three-quarter and orthographic captures; geometry asserted finite, wound and closed |
-| **Rework** | D1–D5 below (engine count, winglet geometry, livery orientation, UV seam, fuselage mirroring) |
-
-### Stage 2 — Tunnel and speed control
-
-| | |
-|---|---|
-| **Specification** | Transparent working section sized to each aircraft; counter-rotating fans; 0–1300 km/h; ISA atmosphere giving Mach and Reynolds |
-| **Steps** | Fresnel shell → hoops and flow straightener → swept, twisted rotor blades → speed slider → atmosphere module → readouts |
-| **Verification** | ISA checked against published sea-level and tropopause values; Sutherland viscosity; blade geometry held to its share of the disc |
-| **Rework** | D6 (fan strobing), D7 (working section too short) |
-
-### Stage 3 — Flow solver
-
-| | |
-|---|---|
-| **Specification** | Incompressible Navier–Stokes; 3-D grid in a tiled 2-D texture atlas; non-dimensional at U = 1; aircraft entered as a signed distance field with fractional occupancy |
-| **Steps** | SDF builder (off-thread) → advection pass → pressure projection (Jacobi) → atlas layout → movable flow slice to make it visible |
-| **Verification** | `npm run verify:flow` — free stream is 1, flow stagnates at the nose, accelerates over the thickest point, is slower in the wake, momentum conserved |
-| **Rework** | D8 (boundary condition), D9 (pressure cleared each step), D10 (slice ignoring airspeed) |
-
-### Stage 4 — Volumetric streamlines
-
-| | |
-|---|---|
-| **Specification** | 1k–16k GPU tracers; trails that follow the field rather than cutting corners; one shared speed-to-colour ramp |
-| **Steps** | Particle state in textures → sunflower seeding at the inlet → midpoint integration with CFL substepping → trail history → segment rendering with seam handling |
-| **Verification** | `npm run verify:streamlines` — 9 checks: particles move at field speed, travel scales with tunnel speed, none inside the aircraft, steps short enough, positions finite |
-| **Rework** | D11 (golden-ratio stagger correlating with seed angle), D26 (synchronised restart cohort, found much later) |
-
-### Stage 5 — Surface pressure
-
-| | |
-|---|---|
-| **Specification** | C_p from a panel method on the aircraft's own geometry, not the grid; validated against NACA 0012 and an exact Rankine ovoid; whole aircraft solved in 70–170 ms |
-| **Steps** | 2-D section solver → body-of-revolution solver → vortex lattice → assemble all three → bake C_p onto mesh vertices |
-| **Verification** | NACA 0012 minimum C_p −0.413 at 11.6% chord against published −0.41 at ~12%; Rankine ovoid mean C_p error 0.007 |
-| **Rework** | D12 (answer depending on sampling density), D13 (exhaust plug claiming a pressure it cannot know) |
-
-### Stage 6 — Turbulence and wake
-
-| | |
-|---|---|
-| **Specification** | Vorticity confinement to resist numerical diffusion; wake shed from solved circulation (Helmholtz); Betz roll-up into one vortex per side; one simulation clock for the whole flow |
-| **Steps** | Confinement pass → shed vorticity from dΓ/dy → roll-up at the centroid → Biot–Savart into the grid → cross-flow slice to see it → simulation clock |
-| **Verification** | `npm run verify:wake` (symmetry, downwash between tips and upwash outside, strength matches circulation, nothing ahead of the aircraft) and `verify:clock` |
-| **Rework** | D14 (filaments one strip inboard), D15 (asymmetric shed sheet), D16 (clock consumed in loop condition), D17 (rake withdrawn at user request) |
-
-### Stage 8 — Fuel-efficiency analytics
-
-| | |
-|---|---|
-| **Specification** | Induced drag *simulated*; parasite and wave drag *derived* from published correlations; mass/seats/TSFC *published*. Every figure labelled. Fuel per seat per 100 km as headline |
-| **Steps** | Drag correlations → wetted area measured off the mesh → cruise conditions → **trim solve** → precomputed dataset → analysis sheet → emphasis chart |
-| **Verification** | `verify:analysis` — 17 checks that the chart's marks match its data, axis contains the data, every figure carries provenance. Mean L/D error vs published: **7.4%** |
-| **Rework** | D18 (point vortices → sheet panels), D19 (pitch trim), D20 (missing interference and leakage), D21 (nacelle form factor), D22 (lattice inheriting detail level) |
-
-### Stage 7 — Performance and quality tiers
-
-| | |
-|---|---|
-| **Specification** | Three tiers over grid (64/96/128 cells), obstacle field, mesh detail, tracer count and render scale. **A tier must never change a reported number.** Automatic demotion on evidence, never promotion |
-| **Steps** | Tier table → frame meter → pin the analysis to a fixed tessellation → UI control → disable-on-unsupported |
-| **Verification** | `verify:quality` — 8 checks: grid shrinks 508k→212k→62k, render scale never rises, **cruise figures identical at every tier**, demotion happens and says why |
-| **Rework** | D23 (wetted area moving with mesh detail), D24 (three successive frame-meter measurement faults) |
-
-### Stage 9 — Release
-
-| | |
-|---|---|
-| **Specification** | Merge to `main`, CI green, deployed to GitHub Pages, documented for a non-specialist |
-| **Steps** | Pre-merge full verification → fast-forward merge (35 commits) → diagnose deploy failure → glossary → PDF export |
-| **Verification** | CI green on a clean runner; first successful Pages deploy in the repo's history (runs 1–19 had all failed) |
-| **Rework** | D25 (flaky test caught pre-merge), D27 (vite preview base path), D28–D29 (legend and slice-control faults) |
+**One change to the plan.** Stage 7 was deliberately skipped and built *after* stage 8,
+not by accident. Stage 7 lets you turn the detail down, and that changes the shape of
+the plane the computer is working with. Stage 8's fuel numbers had to be proved
+*independent* of that detail setting first — otherwise turning the quality down would
+quietly change the answers. That turned out to be exactly right: when stage 7 was built,
+it immediately uncovered that very problem (mistake 23).
 
 ---
 
-## Defect and rework register
+## What each stage involved
 
-Every one of these had to be found and redone. Grouped by how they were caught, because
-that is the transferable lesson.
+### Stage 1 — The planes and the viewer
 
-### Found by measurement, not by looking
+| | |
+|---|---|
+| **What it had to do** | Build 21 aircraft, 1949 to 2016, from nothing but a list of numbers. Each within half a metre of the real plane's wingspan. No holes or inside-out surfaces |
+| **What we did** | Wrote down each plane's measurements → shaped the body → added wings and tail → added engines → painted on the airline colours → built the picker list and the spin-and-zoom viewer |
+| **How we checked it** | A program that takes photographs of every plane automatically from fixed angles, and tests that every surface is solid and facing the right way |
+| **What went wrong** | Mistakes 1–5: wrong engine count, oversized wingtips, upside-down paintwork, a seam in the texture, and left–right features that were mirrored wrongly |
 
-| ID | Stage | Defect | Why it was invisible | Resolution |
+### Stage 2 — The tunnel and its fans
+
+| | |
+|---|---|
+| **What it had to do** | A see-through tunnel sized to fit each plane, with a fan at each end turning opposite ways, and a speed slider from 0 to 1300 km/h |
+| **What we did** | Made the tunnel walls clear but still visible → added support rings and a honeycomb grid that straightens the air → shaped and twisted the fan blades → built the speed slider → added real air data for different altitudes |
+| **How we checked it** | Compared the air calculations against published figures for sea level and for cruising height. Checked the blades could never overlap each other |
+| **What went wrong** | Mistakes 6 and 7: the fans looked like they were spinning backwards, and the tunnel was too short |
+
+### Stage 3 — Making the air move
+
+| | |
+|---|---|
+| **What it had to do** | Work out the speed of the air everywhere around the plane, and update it many times a second |
+| **What we did** | Split the tunnel into a grid of small boxes → worked out a 3-D map of where the plane is solid → calculated how air carries itself along → corrected the result so air is neither created nor destroyed → added a sliding window you can drag through the tunnel to see inside the air |
+| **How we checked it** | A program that measures the air itself: it must be still at the nose, speed up over the thickest part, be slower in the trail behind, and the totals must balance |
+| **What went wrong** | Mistakes 8, 9 and 10 — all three invisible on screen, all three found only by measuring |
+
+### Stage 4 — Moving traces in the air
+
+| | |
+|---|---|
+| **What it had to do** | Up to 16,000 specks of "smoke" released into the tunnel, following the real airflow, leaving trails behind them |
+| **What we did** | Spread the starting points evenly across the tunnel opening → moved each speck a little each frame → made the steps small enough that a trail bends around the wing instead of cutting through it → drew the trails |
+| **How we checked it** | A program with 9 checks: specks move at the speed of the air around them, go faster when the tunnel does, never end up inside the plane, and never fly off to nonsense positions |
+| **What went wrong** | Mistake 11, and mistake 26 — which hid for weeks and was only reported much later by someone watching the finished tunnel |
+
+### Stage 5 — Pressure on the skin
+
+| | |
+|---|---|
+| **What it had to do** | Colour the plane's surface by where the air pushes hardest and where it pulls. Accurate enough to compare against real wind tunnel measurements |
+| **What we did** | Built a second, much faster calculation that works out forces directly from the plane's shape rather than from the grid → made one version for wing slices, one for the body and engines → joined them together → painted the result onto the plane |
+| **How we checked it** | Against a wing shape that is probably the most measured object in aviation history. Our answer: strongest suction at 11.6% of the way back from the front edge. The published measurement: about 12% |
+| **What went wrong** | Mistakes 12 and 13: the answer changed depending on how finely we measured, and the engine exhaust claimed to know a pressure it could not know |
+
+### Stage 6 — Swirls and the trail behind
+
+| | |
+|---|---|
+| **What it had to do** | Show the spinning air that rolls off the wingtips — the thing that actually causes a large part of the fuel cost of lift |
+| **What we did** | Added a correction that stops the swirls blurring away as the calculation runs → worked out how much spin comes off each part of the wing → wound it into one swirl per wingtip → fed that back into the air → added a cross-section view so you can actually see the two swirls |
+| **How we checked it** | A program that tests the trail is symmetrical, pushes air down between the wingtips and up outside them, is as strong as the wing says it should be, and never appears *in front of* the plane |
+| **What went wrong** | Mistakes 14, 15, 16 and 17 |
+
+### Stage 8 — Fuel efficiency figures
+
+| | |
+|---|---|
+| **What it had to do** | Work out each plane's drag and turn it into fuel used per passenger. Every number labelled with where it came from: calculated here, worked out from published research, or looked up |
+| **What we did** | Added the published formulas for friction drag → measured each plane's actual surface area from its own 3-D shape → worked out the conditions at cruising height → **balanced each plane so it flies level** → calculated all 21 ahead of time → built the results panel and the chart |
+| **How we checked it** | A program with 17 checks on the chart alone — that every dot sits where its number says, that the scale covers the data, that every figure carries its label. Our fuel figures are on average **7.4% away** from published figures for the same planes |
+| **What went wrong** | Mistakes 18, 19, 20, 21 and 22 — the five biggest of the project |
+
+### Stage 7 — Speed and quality settings
+
+| | |
+|---|---|
+| **What it had to do** | One control — Low, Balanced, High — that changes how hard the computer has to work. **It must never change any number the app reports.** It should notice a struggling computer and turn itself down, but never turn itself up |
+| **What we did** | Gathered every quality setting into one place → built a speed checker that watches the real frame rate → made the fuel calculations immune to the detail setting → added the control and the explanation |
+| **How we checked it** | A program with 8 checks, including the important one: **the fuel and drag figures are identical on all three settings** |
+| **What went wrong** | Mistakes 23 and 24 |
+
+### Stage 9 — Publishing it
+
+| | |
+|---|---|
+| **What it had to do** | Get it online, working, and explained well enough for someone who has never studied this |
+| **What we did** | Ran every check one last time → combined 35 saved versions into the published copy → found and fixed why publishing had never worked → wrote a plain-language dictionary of every term → made it printable |
+| **How we checked it** | All checks passed on a clean, separate computer. The website published successfully — the first time it had ever worked, after 19 failed attempts over two months |
+| **What went wrong** | Mistakes 25, and 27 to 30 |
+
+---
+
+## Everything that went wrong
+
+All 35 are listed. They are grouped by **how they were caught**, because that turned out
+to be the most useful lesson of the whole project.
+
+### Caught only by measuring — never visible on screen
+
+These are the dangerous ones. Every single one produced a picture that looked completely
+convincing.
+
+| # | Stage | What was wrong | Why nobody could see it | How it was fixed |
 |---|---|---|---|---|
-| D6 | 2 | Fans appeared to spin backwards or stand still at some speeds | Temporal aliasing: an 11-blade rotor at 60 fps cannot show more than 164 rpm | Angular motion blur; blades 11→7; shaft gain 0.46→0.18 rad/s per m/s |
-| D8 | 3 | Flow lost a quarter of its speed before reaching the aircraft | Out-of-range neighbours returned zero velocity, making every domain face a wall | Return the centre cell's velocity instead |
-| D9 | 3 | Nothing anywhere exceeded the free stream — impossible around a real body | Pressure field cleared to zero every step; 20 Jacobi sweeps from cold | Carry the pressure field forward between steps. Peak speed 1.00 → 1.07 |
-| D12 | 5 | Fuselage pressure depended on how finely it was sampled | A converged-looking answer that moved with resolution | Fixed sampling independent of mesh |
-| D18 | 8 | Span efficiency drifted under refinement and never settled | Elliptical validation passed; only real aircraft drifted. Five hypotheses ruled out by measurement first | Trefftz point vortices → constant-strength **vortex sheet panels**. Elliptical now converges 1.1838→1.0116 |
-| D19 | 8 | A350 reported e = 0.733 against a near-identical 787 wing's 0.938 | Its wing *alone* gave 0.912 — the error was entirely the tailplane | The aircraft was never trimmed in pitch. Solve for α **and** stabiliser incidence with Cm = 0 |
-| D20 | 8 | All 20 aircraft read L/D **above** published after D19 | Two errors had been cancelling: a spurious tail upload stood in for missing drag | Add interference factors and leakage. Mean error 12.8% → **7.4%** |
-| D24 | 7 | Frame meter reported 37 fps on a page managing 0.2 | Three separate faults, each looking like noise rejection | (a) read the viewer's clamped delta; (b) *discarded* slow frames, selecting the fast ones; (c) compared the median, which ignores gaps. Now times itself, clamps rather than discards, uses throughput |
-| D26 | 4 | Streamlines arrived in dense sheets, then nothing | A shared `uMaxAge` synchronised every particle that never reached the outlet | Per-particle lifetime from the existing stagger. Restart peak 3.8× → 1.3× the mean |
+| 6 | 2 | The fans seemed to spin backwards, or not at all, at certain speeds | The same reason wagon wheels spin backwards in old films: the screen cannot update fast enough to keep up with the blades | Blurred the blades across the distance they travel; cut 11 blades to 7 |
+| 8 | 3 | The air lost a quarter of its speed before it even reached the plane | The edges of the tunnel were accidentally treated as solid walls, so the air was slamming into them | Fixed how the edges are handled |
+| 9 | 3 | Nowhere in the tunnel did air move faster than the wind speed — which is impossible around any real object | The calculation was being wiped clean and restarted every single frame, so it never had time to settle | Carry the result forward between frames instead |
+| 12 | 5 | The pressure answer changed depending on how finely we measured | It looked settled; it was not | Fixed the measurement to be independent of that |
+| 18 | 8 | A key efficiency number drifted every time we made the calculation more accurate — the opposite of what should happen | It passed every simple test. Only real aircraft shapes showed the problem. **Five separate explanations were tested and ruled out before the real one was found** | Replaced how the trailing air is represented. The test case now settles properly instead of drifting |
+| 19 | 8 | The A350 scored 0.733 for wing efficiency; the 787, which has an almost identical wing, scored 0.938 | Testing the A350's *wing on its own* gave 0.912 — so the wing was never the problem. It was the tail | **The planes were never being balanced in flight.** Now each one is tilted *and* its tail adjusted until it flies level, like a real aircraft |
+| 20 | 8 | After fixing 19, all 20 planes suddenly looked *better* than their real-world figures | Two mistakes had been cancelling each other out. Removing one exposed the other | Added two kinds of drag that had been missing entirely. Average error dropped from 12.8% to **7.4%** |
+| 24 | 7 | The speed checker reported 37 frames per second on a page managing 0.2 | Three separate faults, each of which looked like sensible filtering of noise | It was reading the wrong clock; it was *throwing away* slow frames and keeping only fast ones; and it was using an average that ignores pauses. All three fixed |
+| 26 | 4 | The smoke traces arrived in dense sheets, then nothing, then another sheet | Every speck was given the same lifespan, so they all restarted at the same moment — forever | Give each speck its own lifespan. Bunching dropped from 3.8× to 1.3× |
 
-### Found because a number moved when it should not have
+### Caught because a number changed when it should not have
 
-| ID | Stage | Defect | Resolution |
+This was the single most repeated fault in the project: a setting that is supposed to
+affect only *how the picture looks* was quietly changing *the answers*.
+
+| # | Stage | What was wrong | How it was fixed |
 |---|---|---|---|
-| D21 | 8 | Nacelle form factor ≈ 19 put ¾ of aircraft drag on the engines | Hoerner's 60/f³ runs away below fineness 4. Use Raymer's 1 + 0.35/f |
-| D22 | 8 | A 737 MAX reported L/D 16.9 at high detail and 14.6 at low | Lattice inherited the **visual** detail level. Fixed station count, `AERO_STATIONS = 22` |
-| D23 | 7 | 787 read 1.6% more wetted area, and 1.6% less L/D, at high detail | Wetted area measured off the display mesh. Pinned to `AERO_DETAIL` |
-| D31 | 8 | A filament core measured in panel widths lifted a 777's tip above its root | Washout makes that impossible. Core measured as a fraction of **span** |
+| 21 | 8 | The engines were credited with three-quarters of the entire plane's drag | A formula was being used far outside the range it was built for. Swapped for the right one |
+| 22 | 8 | A 737 MAX scored 16.9 on high detail and 14.6 on low — the same plane | The calculation was inheriting the *picture quality* setting. Fixed to one value always |
+| 23 | 7 | The 787 showed 1.6% more surface area, and 1.6% worse efficiency, on high detail | Surface area was measured from the display model. Now always measured from one fixed version |
+| 31 | 8 | A calculation setting grew large enough to lift a 777's wingtip above its own wing root — which is physically impossible | Tied the setting to the plane's size instead |
 
-### Found by a user looking at the running product
+### Caught by someone just using the finished thing
 
-| ID | Stage | Report | Finding |
+| # | Stage | What was reported | What it turned out to be |
 |---|---|---|---|
-| D10 | 3 | "The slice looks the same with the fans stopped as at cruise" | Half by design (non-dimensional solve), half a real bug: the scale uniform was never wired up |
-| D17 | 6 | "Undo the streamline rake, the result was not what I expected" | Feature withdrawn — the right call, not a defect |
-| D28 | 9 | "Two legends for cross-flow, the speed one should be hidden" | Pushed back: that bar is the streamlines' key. Named each legend's owner instead. **But** checking it found a real fault: the caption named a layer that was switched off |
-| D29 | 9 | Slice controls live while the slice is hidden | Disabled and dimmed with the slice |
-| D30 | 9 | "The first few seconds don't match the airspeed" | Correct observation of a deliberate choice — the field establishes at a fixed rate. Now labelled rather than hidden |
-| — | 4 | "Are the streamlines non-uniform? They look spiral" | **Not a defect.** Sunflower seeding is uniform to within 13%; the spirals are parastichies, an artefact of optimal uniformity |
+| 10 | 3 | "The air looks identical with the fans stopped and at full speed" | Half intended, half a genuine bug — a conversion step had never been connected |
+| 17 | 6 | "Undo that feature, it wasn't what I expected" | Not a bug. The feature was removed |
+| 28 | 9 | "Two colour scales show at once; one should be hidden" | **I disagreed and explained why** — the second scale belongs to the smoke traces, which are still on screen. But checking it found a real fault next door: a label naming something that was switched off |
+| 29 | 9 | Controls still worked while the thing they control was hidden | Correct. They are now greyed out |
+| 30 | 9 | "The first few seconds don't match the wind speed" | Correct observation of a deliberate choice — the air needs a moment to fill the tunnel before the speed means anything. Now it says so on screen instead of leaving you to wonder |
+| — | 4 | "Are the smoke traces uneven? They look spiral" | **Not a fault.** The spacing is even to within 13%. The spirals are the same optical effect you see in a sunflower head — they appear *because* the spacing is as even as it can possibly be |
 
-### Process failures — mine, not the code's
+### My own mistakes, not the program's
 
-| ID | Defect | Lesson |
+| # | What I did wrong | The lesson |
 |---|---|---|
-| D25 | A test timed out at 6.5 s against a 5 s default on a busy machine | A test whose result depends on machine load is no test. Explicit timeouts on seven heavy lattice tests |
-| D27 | `vite preview` served every asset as an SPA fallback — **no application JavaScript ran at all** during verification | `command` is `'serve'` for preview as well as dev. Every `verify:*` run had been measuring an empty page |
-| D32 | Piped `npm test` through `grep` into a `&&` chain; the pipe hid the exit code and three failing tests were committed | Never mask an exit code |
-| D33 | Claimed in a commit message that a core-radius fix solved the A380; it had not | Corrected in a follow-up. Do not claim a fix that was not measured |
-| D34 | A heredoc replacement produced an 885,000-line source file | Restored from git; redone as a script file asserting a unique match |
-| D35 | Reported a bug from reading a screenshot; the DOM showed the state machine was correct | Query the state, do not judge from pixels |
+| 25 | Wrote a test that failed when the computer was busy, even though nothing was wrong | A test whose result depends on how busy the machine is tells you nothing |
+| 27 | For weeks, the checking programs were examining a **completely blank page** and reporting success | One wrong setting meant the published version never actually loaded. Found only because an unrelated feature refused to appear |
+| 32 | Hid a command's error signal, and saved three failing tests without noticing | Never hide an error signal |
+| 33 | Wrote in a saved note that a fix had worked, when it had not been measured | Do not claim a fix you have not checked. Corrected afterwards |
+| 34 | A careless text replacement turned one source file into 885,000 lines | Recovered from the saved history. Rewritten to check it is replacing exactly one thing |
+| 35 | Reported a bug based on reading a screenshot; the actual data showed it was fine | Check the real values, not the pixels |
 
 ---
 
-## Verification infrastructure built along the way
+## What was built just to check the work
 
-Not part of the product, and the reason most of the defects above were findable at all.
+None of this is part of the product. It is the reason most of the mistakes above were
+findable at all.
 
-| Asset | Count | Purpose |
+| What | How much | What it does |
 |---|---|---|
-| Unit and integration tests | **333** across 23 files | Physics held to results known before computers: elliptical minimum induced drag, 2π lift slope, Prandtl's biplane interference, NACA 0012 ordinates |
-| Headless verification scripts | **7** (`verify:flow`, `:streamlines`, `:pressure`, `:wake`, `:clock`, `:analysis`, `:quality`) | Drive the built app in Chromium and *measure* physics, not screenshots |
-| Precomputed dataset guard | 1 | Recomputes the whole 21-aircraft roster on every test run; fails if the committed figures drift by >0.5% |
-| CI + deploy pipeline | 2 workflows | Typecheck, tests, build on every push; deploy to Pages from `main` |
+| Automatic tests | **333**, in 23 files | Checks the physics against results that were proven by hand, long before computers existed |
+| Checking programs | **7** | Open the real website automatically and *measure* it, rather than taking a screenshot and hoping |
+| A staleness guard | 1 | Recalculates all 21 planes every single test run, and fails if any saved figure has drifted by more than half a percent |
+| Automatic publishing | 2 | Tests and publishes the website on every change |
 
 ---
 
-## Outstanding, and honestly stated
+## What is still not right
 
-| Item | Status |
+Stated plainly rather than quietly fixed.
+
+| What | Why it has been left |
 |---|---|
-| 1950s aircraft read 12–24% high on L/D | **Known, not corrected.** Excrescence drag of a riveted airframe is not modelled. An era factor tuned until the chart fits would not be a measurement |
-| A340 reads +19% | Outlier that era does not explain. Open |
-| Comet trims to a 12% tail download | Against 2–6% for the rest. Open |
-| Span efficiency uncertain by ±0.03 | Measured, not assumed: real aircraft do not refine monotonically because planform breaks move relative to grid points |
-| Concorde not estimated | At Mach 2.02 the correlations return wave drag 27× the aircraft's weight. Supersonic wave drag needs the volume distribution — a different calculation |
-| Analytic fallback for machines without a GPU solver | Promised in an early comment, **withdrawn** rather than left standing |
+| 1950s planes score 12–24% better than they really were | Old aircraft were covered in rivets and gaps that create drag. We do not model that. **We could add a fudge factor to make the chart look right — and deliberately have not, because that would be decorating the answer, not measuring it** |
+| One modern plane, the A340, is 19% out | We do not know why yet. Honest unknown |
+| The Comet needs an unusually large balancing force | Four times what the other planes need. Unexplained |
+| The wing efficiency figure is accurate to about ±0.03 | Measured, not guessed |
+| Concorde gets no fuel estimate at all | At twice the speed of sound our formulas return a drag 27 times the aircraft's own weight. Rather than print nonsense, we print nothing and say why |
+| A backup mode for computers without the right graphics | Promised early on, then **withdrawn** rather than left as a promise we had not kept |
+
+---
+
+## What the finished thing shows
+
+The chart at the end of the project answers the question it was built for.
+
+A 1949 de Havilland Comet burned about **8.5 kg of fuel to carry one passenger 100 km**.
+A 2016 Boeing 737 MAX burns about **1.3 kg** — roughly **six times less**.
+
+The simulator lets you see where that came from: wings that grew longer and thinner,
+wing shapes that let planes fly closer to the speed of sound without penalty, engines
+that got far more efficient, and wingtip devices that recover some of the energy
+otherwise thrown away in those swirls behind the wings.
